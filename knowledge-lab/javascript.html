@@ -1,0 +1,218 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>从零构建知识表达实验 · 贝叶斯网络与决策树</title><link rel="stylesheet" href="learn.css"></head><body><header class="top"><a class="brand" href="index.html"><span class="brand-icon">K</span> 知识表达实验室 <small>BUILD FROM SCRATCH</small></a><nav><a href="playground.html">交互工作台 ↗</a><a href="tutorial.html">Python 路线</a><a href="README.md">项目文件说明</a><button class="print-btn" onclick="window.print()">打印 / 保存 PDF</button></nav></header><div class="book-shell"><aside class="book-nav"><b>从使用者到构建者</b><a href="#start">00 先体验完整项目</a><a href="#setup">01 从空目录开始</a><a href="#data">02 理解数据与编码</a><a href="#bn-model">03 图与 CPT</a><a href="#bn-factor">04 因子运算</a><a href="#bn-infer">05 变量消元</a><a href="#dt-entropy">06 熵与信息增益</a><a href="#dt-build">07 建树与预剪枝</a><a href="#dt-predict">08 路径与规则</a><a href="#evaluate">09 验证与对照实验</a><a href="#interface">10 接上可视化界面</a><a href="#references">资料与来源</a></aside><main class="book"><span class="step-tag">CHAPTER 04 / 实验 3</span><h1>从零构建<br>可解释的诊断实验。</h1><p class="lede">先让一个完整系统在手里跑起来，再亲手重建它的关键部件。每一步都回答三个问题：为什么需要它，它在计算什么，怎样用代码与可视化验证它。</p><div class="callout"><b>两种知识表示方法</b><p>面向学过变量、循环、函数、数组和对象的同学。核心使用原生 JavaScript，直接在浏览器里运行，无需 API Key，也无需机器学习框架。完整项目与本教程共用同一份 core.js，下面的核心代码直接从源码提取。想用 Python 实现两种算法，可以进入<a href="tutorial.html">Python 从零教程</a>。</p></div>
+<section id="start"><span class="step-tag">00 / EXPERIENCE FIRST</span><h2>先用三分钟提出一个问题</h2><ol><li>打开<a href="playground.html">完整工作台</a>，选病例 01。先看右侧五类后验与测试标签，再看中间的依赖图。注意概率条上的短线是先验，不是另一条后验。</li><li>点击“将阴性改为未观测”，让一部分变量变成 ?。点击逐步追踪的“→”，观察它们如何被求和消去。展开“真实中间结果”，读一个因子的变量范围和行数。</li><li>切换决策树，确认当前病例的答案，再点“沿此分支继续”。试着将答案改为“不知道”，观察模型如何回退到当前节点的多数类别。点击“展开整棵树”，查看所有节点和紫色高亮的病例路径。</li><li>把深度从 4 改为 2，运行 1,000 例评估。记录树规模、准确率和至少一个判断发生变化的病例，再去“实验对照”解释原因。</li></ol><p><strong>先预测，再操作：</strong>去掉一条证据，后验是否一定更接近先验？不一定，其他证据也可能互相抵消。更深的树是否一定在测试集更准？也不一定。这些问题会在后面的算法中得到解释。</p></section>
+<section id="setup"><span class="step-tag">01 / PROJECT CONTRACT</span><h2>从一个空目录开始</h2><p>先创建下面的文件结构。数据文件可从<a href="data/ddxplus.js" download>这里下载</a>；它就是本章已有子集，整个过程不需要在线下载患者数据。你将逐步填写 core.js，最后写 index.html 和 app.js。</p><div class="code-caption"><span>建立目录</span><button class="copy-code">复制代码</button></div><pre><code>my-knowledge-lab/
+  data/ddxplus.js       # 复制提供的数据
+  project/
+    core.js            # 你实现的算法
+    index.html         # 你实现的界面
+    app.js             # 将输入、算法、画面连起来</code></pre><p>两种启动方式：双击 project/index.html；或者在 my-knowledge-lab 目录运行本地服务器。用服务器更方便观察控制台错误，关闭服务器不影响双击运行。</p><div class="code-caption"><span>在项目根目录运行</span><button class="copy-code">复制代码</button></div><pre><code># macOS / Linux
+python3 -m http.server 8000
+# Windows（Python Launcher）
+py -m http.server 8000
+# 浏览器打开 http://localhost:8000/project/</code></pre><p>先在 core.js 写下这个外壳，把后续第 1–7 步的所有函数按顺序放到标记处。先保留 API 为空，函数实现后再补导出列表。不要把后续代码放到外壳之外。</p><div class="code-caption"><span>core.js 外壳</span><button class="copy-code">复制代码</button></div><pre><code>(function (root) {
+&#x27;use strict&#x27;;
+// 依次放入第 1–7 步的函数
+const api = {}; // 完成后按第 09 节补齐导出列表
+if (typeof module !== &#x27;undefined&#x27; &amp;&amp; module.exports) module.exports = api;
+else root.KR = api;
+})(typeof window !== &#x27;undefined&#x27; ? window : globalThis);</code></pre><p>检查点：最终打开页面时，开发者工具 Console 输入 KR，应能看到 decode、infer、buildTree 等函数。出现“KR is not defined”先检查 script 路径和加载顺序。无需安装 npm 依赖。</p></section>
+<section id="data"><span class="step-tag">02 / DATA BEFORE MODELS</span><h2>让一条病例成为清晰的数据契约</h2><p>数据文件把一行病历压缩为 [年龄, 性别编码, 疾病索引, 特征位掩码]。第 j 个特征由 (mask &gt;&gt; j) &amp; 1 读出。我们解码成 {id, x, y}：x 只放特征，y 单独放标签，这样预测函数不必看到答案。</p><p>原数据数组已分成 train 和 test。只在 train 上估 CPT、计算信息增益、选择特征和建树；test 只用于最终评估。若你要反复选择超参数，应从 train 内再留验证集。固定文件意味着运行本教程不重新随机划分；原始抽样种子并未保留。</p><p>年龄使用事先固定的 4 个箱：小于 18、18–39、40–64、65+。这使 ID3 能处理离散特征，又避免从测试集“学阈值”。代价是边界信息丢失：39 岁和 40 岁落入不同箱。</p><div class="code-caption"><span>project/core.js · 第 1 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 1 数据契约
+function decode(data) {
+  const convert = (r, i, split) =&gt; ({id: split + &#x27;-&#x27; + i, y: data.diseases[r[2]].k,
+    x: Object.fromEntries(data.features.map((f, j) =&gt; [f.k, (r[3] &gt;&gt; j) &amp; 1]).concat([
+      [&#x27;age&#x27;, r[0] &lt; 18 ? &#x27;未成年&#x27; : r[0] &lt; 40 ? &#x27;18–39&#x27; : r[0] &lt; 65 ? &#x27;40–64&#x27; : &#x27;65+&#x27;],
+      [&#x27;sex&#x27;, r[1] ? &#x27;男&#x27; : &#x27;女&#x27;]])), age: r[0]});
+  return {train: data.train.map((r,i) =&gt; convert(r,i,&#x27;train&#x27;)),
+    test: data.test.map((r,i) =&gt; convert(r,i,&#x27;test&#x27;)),
+    features: data.features.concat([{k:&#x27;age&#x27;,n:&#x27;年龄段&#x27;,type:&#x27;demographic&#x27;}, {k:&#x27;sex&#x27;,n:&#x27;性别&#x27;,type:&#x27;demographic&#x27;}]),
+    labels: data.diseases.map(d =&gt; d.k)};
+}
+function counts(rows) {
+  const c = {}; for (const r of rows) c[r.y] = (c[r.y] || 0) + 1; return c;
+}</code></pre><div class="experiment-widget"><div class="widget-head"><span>动手验证 / 读出一条真实病例</span><span>真实计算</span></div><div class="widget-body" id="widget-data"><label>训练集行号 <input id="row-index" type="range" min="0" max="3999" value="0"></label><pre id="data-output"></pre></div></div><h3>来源和边界要说清楚</h3><p>本章沿用仓库内的 DDXPlus 教学子集：5 类疾病，16 个二元观测，4,000 条训练记录与 1,000 条测试记录。文件元数据声明来自官方划分，但没有原始患者 ID、提取脚本和抽样种子，所以不能凭这个文件独立证明逐条来源或排除跨划分患者重复。代码中的 train-0 / test-0 是本地行号，不是患者原始 ID。相同压缩特征行也不必然是同一个患者。</p><p>DDXPlus 官方资料说明患者是基于专有医学知识库与规则系统合成，证据同时包含二元、类别与多选类型。不能把本子集的二元表示推广为原数据全部格式，也不能沿用“Synthea 生成”“年龄已标准化”等不符原资料的描述。项目采用 CC-BY 许可，使用数据时应保留作者署名并核对具体下载版本的许可。<a href="https://github.com/mila-iqia/ddxplus">官方数据说明</a>。</p><div class="callout warning"><p>本子集将位掩码中未设置的位按 0 处理，这是一项教学编码约定；临床场景里“记录未出现”不自动等于“已检查且不存在”。界面额外支持 ?，让我们区分“未观测”与“已观测为否”。</p></div></section>
+<section id="bn-model"><span class="step-tag">03 / BAYESIAN NETWORK</span><h2>先表达依赖 再估计参数</h2><p>贝叶斯网络由有向无环图和 CPT 组成。一般联合分布可分解为 P(X₁,…,Xₙ)=∏ᵢP(Xᵢ|Parents(Xᵢ))。我们的第一版使用一个五值疾病节点 Disease，指向 16 个二值观测节点。给定疾病后，各观测条件独立，这就是朴素贝叶斯结构，也是贝叶斯网络的一种特例。</p><p>这项假设带来计算上的方便，但咳嗽与咳痰等表现可能仍有依赖。把相关证据当作独立证据反复相乘，可能给出过度自信的后验。边表达的是用于分解概率的条件依赖，风险因素也被当作分类观测；当前箭头不是医学因果声明。</p><p>我们只从训练数据计数。对于二值特征 S，采用拉普拉斯平滑：P(S=1|D=d)=(N(S=1,D=d)+α)/(N(D=d)+2α)。若 10 个该类训练样本中有 8 个阳性，α=1 时概率为 9/12=0.75，而不是 0.8。疾病先验也按类别数做平滑。CPT 必须显式保存 0 和 1 两行，不能只保存“是”的概率却不说明“否”怎么算。</p><div class="code-caption"><span>project/core.js · 第 2 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 2 知识建模与 CPT 估计。仅接收训练集。
+function estimateBN(rows, features, labels, alpha = 1) {
+  if (!rows.length || alpha &lt;= 0) throw Error(&#x27;训练集不能为空，平滑系数须大于 0&#x27;);
+  const c = counts(rows);
+  const nodes = [{id:&#x27;Disease&#x27;,name:&#x27;疾病类别&#x27;,type:&#x27;disease&#x27;,parents:[],domain:labels,
+    cpt: labels.map(y =&gt; ({when:{}, value:y, p:((c[y]||0)+alpha)/(rows.length+alpha*labels.length)}))}];
+  for (const f of features.filter(f =&gt; ![&#x27;age&#x27;,&#x27;sex&#x27;].includes(f.k))) {
+    const cpt = [];
+    for (const y of labels) {
+      const n = rows.filter(r =&gt; r.y === y &amp;&amp; r.x[f.k] === 1).length;
+      const p = (n + alpha) / ((c[y]||0) + 2*alpha);
+      for (const v of [0,1]) cpt.push({when:{Disease:y},value:v,p:v?p:1-p});
+    }
+    nodes.push({id:f.k,name:f.n,type:f.type,parents:[&#x27;Disease&#x27;],domain:[0,1],cpt});
+  }
+  return {name:&#x27;17 节点教学贝叶斯网络&#x27;,alpha,trainingRows:rows.length,nodes};
+}</code></pre><div class="experiment-widget"><div class="widget-head"><span>动手验证 / 从训练频数到概率表</span><span>真实计算</span></div><div class="widget-body" id="widget-cpt"><label>观察特征 <select id="cpt-feature"></select></label><label>平滑系数 α <input id="cpt-alpha" type="range" min="0.5" max="5" step="0.5" value="1"></label><div id="cpt-output"></div></div></div><p><strong>检查点：</strong>对同一个父节点赋值，CPT 的所有取值概率加起来等于 1；所有参数只依赖训练行。工作台导出的 JSON 内含完整 model.nodes，可逐行复核。网络只有一个疾病类别节点，不能表示“同时患两种病”；正式 A 路线可在通用引擎上扩展多疾病节点，并解释与实验建议规模的差异。</p><a class="step-link" href="playground.html">在完整工作台查看网络与 CPT →</a></section>
+<section id="bn-factor"><span class="step-tag">04 / FACTOR OPERATIONS</span><h2>把概率表变成可以运算的因子</h2><p>因子是一张带变量范围的数值表。比如 f(D,S) 记录每组疾病与症状赋值的一个权重。因子不必像条件概率表一样在某个方向归一化；只有最后的查询结果需要归一化。我们用 vars 保存变量列表，用 rows 中的 a 保存赋值，p 保存数值。</p><p><strong>乘法：</strong>若两行在共同变量上的取值一致，就能连接为一行，数值相乘；否则不能相乘。没有共同变量时得到笛卡尔积。<strong>求和消元：</strong>想去掉变量 S，就把剩余赋值相同的行放在一起，对 S 的所有取值求和。它不是删除一列，因为删除还必须合并对应权重。</p><p>validate 在推理前检查模型：节点要按拓扑顺序排列，父节点存在且在前面；每个父赋值都拥有完整且归一化的 CPT。这样格式错误不会悄悄变成一个看似合理的后验。</p><div class="code-caption"><span>project/core.js · 第 3 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 3 通用因子运算。显式存储每一行的赋值 a 与概率 p。
+function validate(model) {
+  const done = new Set(), ids = model.nodes.map(n=&gt;n.id);
+  if (new Set(ids).size !== ids.length) throw Error(&#x27;节点 ID 重复&#x27;);
+  for (const n of model.nodes) {
+    if (!n.domain.length || new Set(n.domain).size !== n.domain.length) throw Error(&#x27;取值域非法&#x27;);
+    if (n.parents.some(p =&gt; !done.has(p))) throw Error(&#x27;节点需按拓扑顺序排列，不能有环或缺失父节点&#x27;);
+    const parents = model.nodes.filter(p=&gt;n.parents.includes(p.id));
+    let assignments = [{}];
+    for (const p of parents) assignments = assignments.flatMap(a=&gt;p.domain.map(v=&gt;({...a,[p.id]:v})));
+    for (const a of assignments) {
+      let sum = 0;
+      for (const v of n.domain) {
+        const entries = n.cpt.filter(r=&gt;r.value===v &amp;&amp; Object.keys(r.when).length===n.parents.length &amp;&amp; n.parents.every(p=&gt;r.when[p]===a[p]));
+        if (entries.length!==1 || !Number.isFinite(entries[0].p) || entries[0].p&lt;0 || entries[0].p&gt;1) throw Error(&#x27;CPT 缺行、重复或概率非法：&#x27;+n.id);
+        sum += entries[0].p;
+      }
+      if (Math.abs(sum-1)&gt;1e-9) throw Error(&#x27;CPT 未归一化：&#x27;+n.id);
+    }
+    if (n.cpt.length !== assignments.length*n.domain.length) throw Error(&#x27;CPT 含多余行：&#x27;+n.id);
+    done.add(n.id);
+  }
+}
+function multiply(f, g) {
+  const vars = [...new Set(f.vars.concat(g.vars))], shared = f.vars.filter(v=&gt;g.vars.includes(v));
+  const rows = [];
+  for (const a of f.rows) for (const b of g.rows)
+    if (shared.every(v=&gt;a.a[v]===b.a[v])) rows.push({a:{...a.a,...b.a},p:a.p*b.p});
+  return {vars,rows};
+}
+function sumOut(f, variable) {
+  const vars = f.vars.filter(v=&gt;v!==variable), groups = new Map();
+  for (const r of f.rows) {
+    const a = Object.fromEntries(vars.map(v=&gt;[v,r.a[v]])), key = JSON.stringify(a);
+    if (!groups.has(key)) groups.set(key,{a,p:0}); groups.get(key).p += r.p;
+  }
+  return {vars,rows:[...groups.values()]};
+}</code></pre><div class="code-caption"><span>可手算的两节点例子</span><button class="copy-code">复制代码</button></div><pre><code>// 假设 D∈{0,1}, S∈{0,1}
+// P(D=1)=0.1; P(S=1|D=1)=0.8; P(S=1|D=0)=0.2
+// 观测 S=1 后，未归一化分数：
+// D=1: 0.1 * 0.8 = 0.08
+// D=0: 0.9 * 0.2 = 0.18
+// 后验 P(D=1|S=1)=0.08/(0.08+0.18)=0.307692...
+// 若 S 未观测，则求和 P(S=0|D)+P(S=1|D)=1，保留先验。</code></pre><p><strong>先自己算：</strong>若观察到 S=0，患病后验应是 0.02/(0.02+0.72)≈2.70%。如果你的结果反而升高，优先检查观测为 0 时有没有错误地当作“没有输入”。</p></section>
+<section id="bn-infer"><span class="step-tag">05 / EXACT INFERENCE</span><h2>用变量消元得到后验</h2><p>我们要求的是 P(Q|e)=α ∑ₕ∏ᵢP(Xᵢ|Parents(Xᵢ))。Q 是查询变量，e 是观测证据，h 是既未观测也不是查询的隐藏变量。α 在这里表示归一化常数，与 CPT 平滑参数不是同一个量；代码用 z 表示归一化分母，避免混淆。</p><ol><li>限制证据：删除与 e 不一致的 CPT 行，再移去被固定的列。</li><li>选一个隐藏变量，把所有包含它的因子取出来，相乘，再对它求和。</li><li>将新因子放回集合，重复直到隐藏变量全部消掉。</li><li>相乘剩余因子得到每个查询取值的权重，除以权重总和 z。z=0 时条件概率无定义，必须报错。</li></ol><p>不同消元顺序得到相同答案，但可能形成大小不同的中间因子。一般网络的时间和空间开销随最大中间因子状态数增长，最坏仍是指数级；本实现显式枚举行连接，乘法开销为 O(|f.rows|×|g.rows|)，没有实现哈希连接或 min-fill 优化。星形网络先消叶节点时规模较小，不应以它的耗时推断复杂医疗网络的性能。</p><div class="code-caption"><span>project/core.js · 第 4 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 4 精确推理。限制证据 → 因子相乘 → 求和消元 → 归一化。
+function infer(model, query, evidence = {}, order) {
+  const nodes = model.nodes, byId = Object.fromEntries(nodes.map(n=&gt;[n.id,n]));
+  if (!byId[query]) throw Error(&#x27;查询变量不存在：&#x27;+query);
+  for (const [k,v] of Object.entries(evidence))
+    if (!byId[k] || !byId[k].domain.includes(v)) throw Error(&#x27;证据变量或取值非法：&#x27;+k);
+  if (query in evidence) throw Error(&#x27;查询变量已被观测，请移除该证据&#x27;);
+  const hidden = nodes.map(n=&gt;n.id).filter(v=&gt;v!==query &amp;&amp; !(v in evidence));
+  order = order || hidden;
+  if (order.length!==hidden.length || new Set(order).size!==hidden.length || order.some(v=&gt;!hidden.includes(v))) throw Error(&#x27;消元顺序须恰好包含全部隐藏变量&#x27;);
+  let factors = nodes.map(n=&gt;({vars:n.parents.concat(n.id).filter(v=&gt;!(v in evidence)),
+    rows:n.cpt.map(r=&gt;({a:{...r.when,[n.id]:r.value},p:r.p}))
+      .filter(r=&gt;Object.entries(evidence).every(([k,v])=&gt;!(k in r.a)||r.a[k]===v))
+      .map(r=&gt;({a:Object.fromEntries(Object.entries(r.a).filter(([k])=&gt;!(k in evidence))),p:r.p}))}));
+  const trace = []; let peak = Math.max(...factors.map(f=&gt;f.rows.length));
+  for (const variable of order) {
+    const bucket = factors.filter(f=&gt;f.vars.includes(variable));
+    const product = bucket.reduce(multiply,{vars:[],rows:[{a:{},p:1}]});
+    const result = sumOut(product,variable);
+    peak = Math.max(peak,product.rows.length);
+    trace.push({variable,inputScopes:bucket.map(f=&gt;f.vars),productScope:product.vars,
+      productRows:product.rows.length,result});
+    factors = factors.filter(f=&gt;!f.vars.includes(variable)).concat(result);
+  }
+  const final = factors.reduce(multiply,{vars:[],rows:[{a:{},p:1}]});
+  const z = final.rows.reduce((s,r)=&gt;s+r.p,0);
+  if (!(z&gt;0)) throw Error(&#x27;证据联合概率为零，无法计算条件概率&#x27;);
+  const posterior = byId[query].domain.map(value=&gt;({value,p:final.rows.filter(r=&gt;r.a[query]===value).reduce((s,r)=&gt;s+r.p,0)/z})).sort((a,b)=&gt;b.p-a.p);
+  return {posterior,z,order,trace,peak};
+}</code></pre><div class="experiment-widget"><div class="widget-head"><span>动手验证 / 改变先验 感受证据权重</span><span>真实计算</span></div><div class="widget-body" id="widget-bayes"><p>两节点玩具模型：P(S=1|D=1)=0.8，P(S=1|D=0)=0.2。</p><label>患病先验 <input id="prior" type="range" min="1" max="90" value="10"></label><label>症状证据 <select id="toy-evidence"><option value="1">已观测为是</option><option value="0">已观测为否</option><option value="unknown">未观测</option></select></label><div class="widget-result" id="bayes-output"></div><div id="bayes-bars"></div></div></div><p><strong>检查点：</strong>无证据查询应返回先验；后验和为 1；非法证据值、缺失查询变量、不完整消元顺序与零概率证据都要有明确错误。两节点玩具网络可手算核验，不能仅以“概率和为 1”证明正确。</p><div class="callout"><p>工作台里的“将阴性改为未观测”会改变查询条件，因此输出发生变化是正常的。全证据查询没有隐藏观测变量，此时追踪主要展示证据限制、因子乘积和归一化；要看实际消元，先把若干节点切为 ?。</p></div></section>
+<section id="dt-entropy"><span class="step-tag">06 / INFORMATION GAIN</span><h2>让数据决定第一个问题</h2><p>决策树每次问一个问题，把病例划分为更纯的子集。信息熵 H(Y)=−∑ₖpₖ log₂pₖ 度量类别混杂程度。若所有病例都是同一疾病，熵为 0；两个类别各半时，熵为 1 bit。信息增益 IG(Y,X)=H(Y)−∑ᵥP(X=v)H(Y|X=v)，就是问完特征 X 后减少了多少不确定性。</p><p>splitScore 按一个特征的离散取值分组，计算加权子集熵，再与父节点熵相减。ID3 选择增益最大的可行特征。特征选择必须在当前训练子集上重算，不能只用根节点的全局排序一路建树。</p><div class="code-caption"><span>project/core.js · 第 5 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 5 信息熵与候选分裂
+function entropy(rows) {
+  if (!rows.length) return 0;
+  return Object.values(counts(rows)).reduce((h,n)=&gt;{const p=n/rows.length;return h-p*Math.log2(p);},0);
+}
+function splitScore(rows, feature) {
+  const groups = {};
+  for (const r of rows) (groups[r.x[feature]] ||= []).push(r);
+  const weighted = Object.values(groups).reduce((s,g)=&gt;s+g.length/rows.length*entropy(g),0);
+  return {feature,groups,gain:entropy(rows)-weighted};
+}</code></pre><div class="experiment-widget"><div class="widget-head"><span>动手验证 / 先用两类数据理解熵</span><span>真实计算</span></div><div class="widget-body" id="widget-entropy"><label>A 类样本数 <input id="class-a" type="range" min="0" max="100" value="50"></label><p>总样本数固定为 100，B 类 = 100 − A 类。</p><div class="widget-result" id="entropy-output"></div><h3>真实训练集的根节点候选增益</h3><div id="gain-output"></div></div></div><p><strong>检查点：</strong>全纯样本熵为 0，二类各半为 1；一个把父集原样保留的常量特征增益为 0。ID3 的信息增益偏好取值较多的属性，C4.5 用增益率缓解这一倾向，CART 使用二叉分裂和基尼指数。本项目选择 ID3，未把这三者混称为同一算法。</p></section>
+<section id="dt-build"><span class="step-tag">07 / RECURSION AND PRE-PRUNING</span><h2>递归建树 也给树划定边界</h2><p>每个节点都记录样本数、类别分布和多数类别。若样本已经纯净、深度达到上限、样本不足或特征耗尽，就直接返回叶节点。否则评估候选分裂、选出最优项，递归建立每个分支。</p><p>预剪枝发生在建树时。maxDepth 限制根到叶的边数，minLeaf 要求<strong>候选分裂的所有子集</strong>都至少拥有指定样本数。某个子集不够，就拒绝整个候选分裂，不能仅把那个小分支改成叶子后仍声称保证了最小叶样本数。minGain 则拒绝没有信息改善的分裂。</p><p>本实现的离散 ID3 每条路径用过的特征不再重复使用，因为相同离散特征在该路径子集中已经固定；这不同于连续阈值树可在同一路径反复使用年龄。停止太早可能欠拟合，太晚则产生训练样本很少的叶节点，测试表现可能下降。</p><div class="code-caption"><span>project/core.js · 第 6 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 6 ID3 与预剪枝。所有分支都满足 minLeaf 才接受分裂。
+function buildTree(rows, features, options = {}, depth = 0) {
+  if (!rows.length) throw Error(&#x27;不能从空训练集建树&#x27;);
+  const {maxDepth=4,minLeaf=4,minGain=1e-9} = options;
+  const dist = counts(rows), label = Object.keys(dist).sort((a,b)=&gt;dist[b]-dist[a]||a.localeCompare(b))[0];
+  const node = {label,counts:dist,n:rows.length,depth,children:null};
+  if (Object.keys(dist).length===1 || depth&gt;=maxDepth || rows.length&lt;2*minLeaf || !features.length) return node;
+  const candidates = features.map(f=&gt;splitScore(rows,f)).filter(s=&gt;Object.keys(s.groups).length&gt;1 &amp;&amp; Object.values(s.groups).every(g=&gt;g.length&gt;=minLeaf)).sort((a,b)=&gt;b.gain-a.gain);
+  const best = candidates[0];
+  if (!best || best.gain&lt;=minGain) return node;
+  node.feature=best.feature; node.gain=best.gain; node.children={};
+  for (const [v,subset] of Object.entries(best.groups))
+    node.children[v]=buildTree(subset,features.filter(f=&gt;f!==best.feature),options,depth+1);
+  return node;
+}
+function predict(tree, x) {
+  const path=[]; let node=tree, fallback=false;
+  while (node.children) {
+    const value=x[node.feature], child=node.children[value];
+    path.push({feature:node.feature,value:value??&#x27;未知&#x27;,fallback:!child});
+    if (!child) {fallback=true;break;} node=child;
+  }
+  return {label:node.label,path,node,fallback,confidence:node.counts[node.label]/node.n};
+}</code></pre><div class="experiment-widget"><div class="widget-head"><span>动手验证 / 深度 规模 训练表现</span><span>真实计算</span></div><div class="widget-body" id="widget-prune"><label>最大深度 <input id="demo-depth" type="range" min="1" max="8" value="4"></label><label>最小叶样本数 <input id="demo-leaf" type="range" min="1" max="40" value="8"></label><div id="prune-output"></div><p class="muted">此处只看训练表现与规模；完整工作台可运行留出集评估。不要凭测试集反复挑最好的深度。</p></div></div><p><strong>动手改一处：</strong>把 minLeaf 从 8 改为 30，找出一条消失的规则。解释是样本不足使候选分裂被拒绝，还是上游选择了另一个特征。不能只写“剪枝能防止过拟合”，要给出对应节点和病例。</p></section>
+<section id="dt-predict"><span class="step-tag">08 / RULES AND INTERPRETATION</span><h2>分类的过程就是一条规则</h2><p>predict 从根节点读取特征值，再进入对应子节点，直到叶节点。函数返回类别、完整路径、当前节点分布和是否发生回退。若未知特征或未见取值没有分支，就在当前节点使用多数类，并标记 fallback=true；不会崩溃，也不会把 ? 静默改成 0。</p><p>将路径条件用 AND 连接，再写上 THEN 叶类别，就得到 IF–THEN 规则。覆盖样本数 n 是到达该叶的<strong>训练样本数量</strong>，置信度是该叶多数类数量/n。它是训练分布内的比例，不等于疾病后验已经校准，也不是规则在测试集上的准确率。</p><p>rules 会遍历所有叶子输出完整规则表；size 统计节点数、叶数和根到最深叶的边数；evaluate 接收一个分类函数，因此可用于任意分类器，并把混淆矩阵固定为“行真实、列预测”。</p><div class="code-caption"><span>project/core.js · 第 7 步</span><button class="copy-code">复制代码</button></div><pre><code>// STEP 7 规则、规模与评估
+function rules(tree, path=[]) {
+  if (!tree.children) return [{if:path,then:tree.label,n:tree.n,confidence:tree.counts[tree.label]/tree.n,distribution:tree.counts}];
+  return Object.entries(tree.children).flatMap(([v,n])=&gt;rules(n,path.concat({feature:tree.feature,value:v})));
+}
+function size(tree) {
+  if (!tree.children) return {nodes:1,leaves:1,depth:0};
+  const s=Object.values(tree.children).map(size);
+  return {nodes:1+s.reduce((a,b)=&gt;a+b.nodes,0),leaves:s.reduce((a,b)=&gt;a+b.leaves,0),depth:1+Math.max(...s.map(t=&gt;t.depth))};
+}
+function evaluate(rows, labels, classifier) {
+  const matrix=labels.map(()=&gt;labels.map(()=&gt;0));
+  const cases=rows.map(r=&gt;{const pred=classifier(r);matrix[labels.indexOf(r.y)][labels.indexOf(pred)]++;return {id:r.id,gold:r.y,pred,match:r.y===pred};});
+  return {accuracy:cases.filter(c=&gt;c.match).length/rows.length,matrix,labels,cases};
+}</code></pre><p><strong>图与代码如何对应：</strong>完整工作台的紫色树节点来自 predict 返回的 path，节点下方的 n 来自建树保存的训练计数；规则表来自 rules(tree)。这些内容都消费真实运行输出，而不是另画一份看起来像决策树的示意图。</p><a class="step-link" href="playground.html">选择决策树并追踪一个完整路径 →</a></section>
+<section id="evaluate"><span class="step-tag">09 / VERIFY BEFORE CLAIMING</span><h2>先验证算法 再比较模型</h2><p>现在把 core.js 外壳中的导出列表补齐：</p><div class="code-caption"><span>core.js 导出表</span><button class="copy-code">复制代码</button></div><pre><code>const api = {decode,counts,estimateBN,validate,multiply,sumOut,infer,entropy,splitScore,buildTree,predict,rules,size,evaluate};</code></pre><p>下载的项目还包含 Node 自动验证（不依赖第三方包），在项目根目录运行：</p><div class="code-caption"><span>可选安装 Node 后运行</span><button class="copy-code">复制代码</button></div><pre><code>node tests/test-core.cjs</code></pre><p>测试用小规模独立枚举器核对变量消元，包含有共同子节点的网络和多证据；同时检查顺序不变性、非法 CPT、零概率证据、ID3 可分数据、严格最小叶样本、未知值回退与规则覆盖。概率和为 1、页面能打开，都不足以证明算法正确。</p><h3>在工作台运行三个对照</h3><table><tr><th>只改变一项</th><th>记录什么</th><th>解释什么</th></tr><tr><td>BN 正序 / 逆序消元</td><td>后验、峰值因子行数、耗时</td><td>答案是否相同；为什么星形网络的顺序差异可能很小</td></tr><tr><td>BN 完整证据 / 仅阳性证据</td><td>观测集合、排序变化、失败病例</td><td>未知与否的语义差异；证据越多不一定让答案正确</td></tr><tr><td>DT 预剪枝 / 不设深度及叶数约束</td><td>节点、深度、叶数、准确率、耗时</td><td>样本稀疏规则与泛化；未剪枝仍保留纯度及零增益停止条件</td></tr></table><p>工作台用 performance.now 测量浏览器内运行时间，结果受硬件、浏览器和缓存影响。比较耗时要固定环境，多次运行并报告统计量；不要把单次毫秒数推广为算法的一般性能。全测试集评估使用完整 0/1 特征，不能拿仅观测阳性的交互结果混作同一评估协议。</p><p>教学病例按后验间隔和阳性数量挑选：“典型”偏向高置信度，“非典型”偏向少症状，“混淆”偏向第一二名接近。这些是教学标签，不是医学专家标注。全局准确率仍在全部 1,000 条留出记录上计算，不能以挑出的 10 例代替。</p><p>复杂度方面，ID3 在每个节点扫描候选特征与样本；有限取值情况下单层约 O(mN)，最大深度 d 时常用上界 O(dmN)，本实现递归过滤数组存在额外分配。单例预测约 O(d)，规则表总长度随树规模增加。变量消元的瓶颈是最大中间因子的状态数，网络的边数或节点数不能单独决定难度。</p></section>
+<section id="interface"><span class="step-tag">10 / BUILD YOUR OWN INTERFACE</span><h2>让自己写的算法出现在画面上</h2><p>先完成一个最小界面，再扩展成完整工作台。index.html 只负责提供输入控件和绘图容器，app.js 把“用户输入 → 核心算法 → 输出数据 → DOM / SVG”连起来。页面没有后端：打开文件时，数据脚本先加载，核心库第二个加载，界面脚本最后加载。</p><p>把下面两段分别保存为 project/index.html 与 project/app.js。只要前面的 core.js 已填完，就能直接运行。概率条宽度来自后验 p，SVG 节点来自真实 path；修改一个观测后重新运行两个算法，再更新画面。你会得到<a href="project/index.html">这个可运行的最小项目</a>。</p><div class="code-caption"><span>project/index.html · 完整代码</span><button class="copy-code">复制代码</button></div><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-CN&quot;&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;我的知识表达实验&lt;/title&gt;
+&lt;style&gt;
+body{font:16px/1.7 system-ui;margin:32px auto;padding:0 20px;max-width:1000px;color:#18253b;background:#f6f7fb}section{background:white;border:1px solid #dce2ec;padding:20px;margin:16px 0;border-radius:12px}button,select{font:inherit;padding:6px 12px;margin:4px}button{cursor:pointer}pre{overflow:auto;white-space:pre-wrap}svg{width:100%;max-width:900px}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}.bar{height:12px;background:#6655db;display:block}label{display:inline-block;margin:8px}#path{color:#5947c6}
+&lt;/style&gt;
+&lt;h1&gt;我的知识表达实验&lt;/h1&gt;&lt;p&gt;这是教程最后亲手接出的最小界面。&lt;a href=&quot;../playground.html&quot;&gt;完整工作台 →&lt;/a&gt;&lt;/p&gt;
+&lt;section&gt;&lt;label&gt;测试病例 &lt;select id=&quot;patient&quot;&gt;&lt;/select&gt;&lt;/label&gt;&lt;button id=&quot;run&quot;&gt;推理&lt;/button&gt;&lt;button id=&quot;unknown&quot;&gt;把阴性改为未知&lt;/button&gt;&lt;button id=&quot;download&quot;&gt;下载结果&lt;/button&gt;&lt;div id=&quot;inputs&quot;&gt;&lt;/div&gt;&lt;/section&gt;
+&lt;section&gt;&lt;h2&gt;贝叶斯网络&lt;/h2&gt;&lt;div id=&quot;bars&quot;&gt;&lt;/div&gt;&lt;details&gt;&lt;summary&gt;网络与 CPT&lt;/summary&gt;&lt;pre id=&quot;model&quot;&gt;&lt;/pre&gt;&lt;/details&gt;&lt;pre id=&quot;trace&quot;&gt;&lt;/pre&gt;&lt;/section&gt;
+&lt;section&gt;&lt;h2&gt;决策树&lt;/h2&gt;&lt;label&gt;最大深度 &lt;select id=&quot;depth&quot;&gt;&lt;option&gt;2&lt;/option&gt;&lt;option selected&gt;4&lt;/option&gt;&lt;option&gt;6&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;button id=&quot;retrain&quot;&gt;重新训练&lt;/button&gt;&lt;p id=&quot;path&quot;&gt;&lt;/p&gt;&lt;svg id=&quot;tree&quot; role=&quot;img&quot; aria-label=&quot;当前判定路径&quot;&gt;&lt;/svg&gt;&lt;pre id=&quot;metrics&quot;&gt;&lt;/pre&gt;&lt;/section&gt;
+&lt;p&gt;仅用于教学，不构成任何形式的医疗建议或临床决策依据。数据来源及限制见 &lt;a href=&quot;../tutorial.html#data&quot;&gt;教程&lt;/a&gt;。&lt;/p&gt;
+&lt;script src=&quot;../data/ddxplus.js&quot;&gt;&lt;/script&gt;&lt;script src=&quot;core.js&quot;&gt;&lt;/script&gt;&lt;script src=&quot;app.js&quot;&gt;&lt;/script&gt;&lt;/html&gt;</code></pre><div class="code-caption"><span>project/app.js · 完整代码</span><button class="copy-code">复制代码</button></div><pre><code>/* 从零教程的最小前端。将数据、核心算法与 DOM 连接起来。 */
+const data=KR.decode(window.DDXPLUS), $=id=&gt;document.getElementById(id);
+const names=Object.fromEntries(DDXPLUS.diseases.map(d=&gt;[d.k,d.n]));
+const features=Object.fromEntries(data.features.map(f=&gt;[f.k,f.n]));
+const bn=KR.estimateBN(data.train,data.features,data.labels);KR.validate(bn);
+let tree,evidence={},result;
+$(&#x27;patient&#x27;).innerHTML=data.test.slice(0,10).map((r,i)=&gt;`&lt;option value=&quot;${i}&quot;&gt;${r.id}&lt;/option&gt;`).join(&#x27;&#x27;);
+function load(){const p=data.test[+$(&#x27;patient&#x27;).value];evidence=Object.fromEntries(DDXPLUS.features.map(f=&gt;[f.k,p.x[f.k]]));run();}
+function train(){tree=KR.buildTree(data.train,data.features.map(f=&gt;f.k),{maxDepth:+$(&#x27;depth&#x27;).value,minLeaf:8});run();}
+function run(){
+ const p=data.test[+$(&#x27;patient&#x27;).value];
+ const b=KR.infer(bn,&#x27;Disease&#x27;,evidence);
+ const d=KR.predict(tree,{...evidence,age:p.x.age,sex:p.x.sex});
+ const evaluation=KR.evaluate(data.test,data.labels,r=&gt;KR.predict(tree,r.x).label);
+ result={disclaimer:&#x27;仅用于教学，不构成任何形式的医疗建议或临床决策依据。&#x27;,id:p.id,gold:p.y,evidence,bn:b,dt:d,evaluation,tree,rules:KR.rules(tree)};
+ $(&#x27;inputs&#x27;).innerHTML=DDXPLUS.features.map(f=&gt;`&lt;label&gt;${f.n} &lt;select data-key=&quot;${f.k}&quot;&gt;${[&#x27;?&#x27;,1,0].map(v=&gt;`&lt;option value=&quot;${v}&quot; ${evidence[f.k]===v||(v===&#x27;?&#x27;&amp;&amp;evidence[f.k]===undefined)?&#x27;selected&#x27;:&#x27;&#x27;}&gt;${v}&lt;/option&gt;`).join(&#x27;&#x27;)}&lt;/select&gt;&lt;/label&gt;`).join(&#x27;&#x27;);
+ $(&#x27;inputs&#x27;).querySelectorAll(&#x27;select&#x27;).forEach(s=&gt;s.onchange=()=&gt;{s.value===&#x27;?&#x27;?delete evidence[s.dataset.key]:evidence[s.dataset.key]=+s.value;run();});
+ $(&#x27;bars&#x27;).innerHTML=b.posterior.map(r=&gt;`&lt;p&gt;${names[r.value]} ${(100*r.p).toFixed(1)}%&lt;i class=&quot;bar&quot; style=&quot;width:${100*r.p}%&quot;&gt;&lt;/i&gt;&lt;/p&gt;`).join(&#x27;&#x27;);
+ $(&#x27;model&#x27;).textContent=JSON.stringify(bn,null,2);
+ $(&#x27;trace&#x27;).textContent=JSON.stringify({消元顺序:b.order,中间因子:b.trace,z:b.z},null,2);
+ $(&#x27;path&#x27;).textContent=d.path.map(s=&gt;features[s.feature]+&#x27;=&#x27;+s.value).join(&#x27; → &#x27;)+&#x27; → &#x27;+names[d.label]+(d.fallback?&#x27;（未知值回退）&#x27;:&#x27;&#x27;);
+ // SVG 可视化直接消费真实路径，没有单独硬编码一棵树。
+ const nodes=d.path.map(s=&gt;features[s.feature]+&#x27; = &#x27;+s.value).concat(names[d.label]);
+ $(&#x27;tree&#x27;).setAttribute(&#x27;viewBox&#x27;,`0 0 900 ${nodes.length*60}`);
+ $(&#x27;tree&#x27;).innerHTML=nodes.map((text,i)=&gt;`&lt;g transform=&quot;translate(20,${i*60})&quot;&gt;&lt;path d=&quot;M200 0 V12&quot; stroke=&quot;#aaa&quot;/&gt;&lt;rect y=&quot;12&quot; width=&quot;400&quot; height=&quot;40&quot; rx=&quot;8&quot; fill=&quot;#eeebff&quot; stroke=&quot;#6655db&quot;/&gt;&lt;text x=&quot;200&quot; y=&quot;38&quot; text-anchor=&quot;middle&quot;&gt;${text}&lt;/text&gt;&lt;/g&gt;`).join(&#x27;&#x27;);
+ $(&#x27;metrics&#x27;).textContent=JSON.stringify({测试准确率:evaluation.accuracy,混淆矩阵:evaluation.matrix,规模:KR.size(tree),叶节点分布:d.node.counts},null,2);
+}
+$(&#x27;patient&#x27;).onchange=load;$(&#x27;run&#x27;).onclick=run;$(&#x27;retrain&#x27;).onclick=train;
+$(&#x27;unknown&#x27;).onclick=()=&gt;{for(const k in evidence)if(evidence[k]===0)delete evidence[k];run();};
+$(&#x27;download&#x27;).onclick=()=&gt;{const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:&#x27;application/json&#x27;}));const a=document.createElement(&#x27;a&#x27;);a.href=url;a.download=&#x27;my-experiment.json&#x27;;a.click();setTimeout(()=&gt;URL.revokeObjectURL(url),1000);};
+// 先建模型再加载病例，避免 tree 尚未初始化时预测。
+tree=KR.buildTree(data.train,data.features.map(f=&gt;f.k),{maxDepth:4,minLeaf:8});load();</code></pre><h3>再把最小项目扩展成完整工作台</h3><table><tr><th>界面部件</th><th>实际数据来源</th><th>实现位置</th></tr><tr><td>网络节点与证据三态</td><td>model.nodes 与 evidence；点击循环 ? / 1 / 0</td><td>studio.js 的 bnGraph / inputUI</td></tr><tr><td>可逐步播放的推理</td><td>infer 返回的 trace 与 z；predict 返回的 path</td><td>bnSteps / dtSteps / renderTrace</td></tr><tr><td>树图与高亮</td><td>tree.children 与实际访问的节点集合</td><td>treeGraph；支持逐步走病例、浏览分支和查看完整树</td></tr><tr><td>模型输出和指标</td><td>posterior、node.counts、evaluate 返回矩阵</td><td>renderResults / runEvaluation</td></tr><tr><td>保存可复现实验</td><td>观测、参数、完整模型、规则、路径与评估</td><td>export 事件，将对象序列化为 JSON</td></tr></table><p>这层分离很重要：画面只是运行结果的读者。修改算法时，界面不应再保留一套不同的手算结果。若你换数据源，应验证或转义输出文本，不能把任意上传文本直接拼进 HTML。</p><p><a href="studio.js" download>下载完整工作台界面源码</a> · <a href="studio.css" download>下载完整工作台样式</a> · <a href="README.md">完整项目使用说明</a>。</p><h3>遇到问题时按这个顺序定位</h3><ol><li>页面空白：检查 Console 第一条错误；确认 data、core、app 顺序及大小写。</li><li>所有后验为零：检查证据联合概率，区分参数错误与模型明确不允许的证据。</li><li>树只剩一个节点：检查类别是否纯净、maxDepth、minLeaf，以及是否还有正增益候选。</li><li>更改特征结果不变：该特征可能没有被树路径使用，或当前证据没有区分类别，不一定是按钮失效。</li><li>本地能运行而服务器 404：从项目根目录启动服务器，浏览器访问 /project/，不要从 project 内启动后再引用上一级 data。</li></ol></section>
+<section id="references"><h2>资料与来源</h2><ul><li>课程要求：仓库根目录《实验3：知识表达.docx》，原件保留。本章的实验背景与技术要求参考该文件。</li><li><a href="https://datawhalechina.github.io/hello-agents/">Datawhale Hello-Agents</a>：参考从原理走向亲手构建与真实项目实践的教学思路；本章教学文字与项目代码独立编写。</li><li><a href="https://github.com/mila-iqia/ddxplus">Tchango et al. DDXPlus, NeurIPS 2022 Datasets &amp; Benchmarks</a>：数据定义、合成方式与发布许可；本仓库子集的追溯限制见数据节。</li><li><a href="https://www.bnlearn.com/bnrepository/">Bayesian Network Repository</a>：可选择 Asia / CHILD / ALARM 作为结构参考与引擎验证；不得调用现成库代替核心推理。</li></ul><p class="source-note">核心算法：project/core.js；最小界面：project/index.html 与 app.js；完整工作台：playground.html、studio.js、studio.css；教程：本页与 tutorial.js。下载包中的 README 给出完整运行说明，scripts/build_tutorial.py 可以从源码重新构建本教程。</p></section><footer><a href="index.html">← 返回实验导览</a> · <a href="playground.html">打开完整工作台 →</a></footer></main></div><script src="data/ddxplus.js"></script><script src="project/core.js"></script><script src="tutorial.js"></script></body></html>

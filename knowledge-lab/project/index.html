@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的知识表达实验</title>
+<style>
+body{font:16px/1.7 system-ui;margin:32px auto;padding:0 20px;max-width:1000px;color:#18253b;background:#f6f7fb}section{background:white;border:1px solid #dce2ec;padding:20px;margin:16px 0;border-radius:12px}button,select{font:inherit;padding:6px 12px;margin:4px}button{cursor:pointer}pre{overflow:auto;white-space:pre-wrap}svg{width:100%;max-width:900px}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}.bar{height:12px;background:#6655db;display:block}label{display:inline-block;margin:8px}#path{color:#5947c6}
+</style>
+<h1>我的知识表达实验</h1><p>这是教程最后亲手接出的最小界面。<a href="../playground.html">完整工作台 →</a></p>
+<section><label>测试病例 <select id="patient"></select></label><button id="run">推理</button><button id="unknown">把阴性改为未知</button><button id="download">下载结果</button><div id="inputs"></div></section>
+<section><h2>贝叶斯网络</h2><div id="bars"></div><details><summary>网络与 CPT</summary><pre id="model"></pre></details><pre id="trace"></pre></section>
+<section><h2>决策树</h2><label>最大深度 <select id="depth"><option>2</option><option selected>4</option><option>6</option></select></label><button id="retrain">重新训练</button><p id="path"></p><svg id="tree" role="img" aria-label="当前判定路径"></svg><pre id="metrics"></pre></section>
+<p>仅用于教学，不构成任何形式的医疗建议或临床决策依据。数据来源及限制见 <a href="../tutorial.html#data">教程</a>。</p>
+<script src="../data/ddxplus.js"></script><script src="core.js"></script><script src="app.js"></script></html>

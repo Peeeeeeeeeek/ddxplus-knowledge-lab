@@ -1,0 +1,32 @@
+{
+  "format": "knowledge-lab-v2",
+  "sourceFilesSHA256": {
+    "index.html": "90d3f13d64fdf3f97d6b4c966a4883a3b4be89185c4733c24be4d719d5edd9b6",
+    "tutorial.html": "be83b205cbba1db0749ffcf62df85e240db0794e2af95ad64e8ca0ab0c9c33f3",
+    "python.html": "a0cda851820c80e497e7d2f02c758ee08fd89316abdc1ea4fb7c00565c4754b8",
+    "javascript.html": "80c055fbb4c1bc65830a387a9cb58c76b99df385e1889581064cbfbf3d57fa3c",
+    "python-lab/data.py": "df411444a5b486639e41387e797d470b8a397495c97bd09a80edf0090cc2a020",
+    "python-lab/bayes.py": "83423fb1ad3a7eee10c4bd9abbbcd6a354c3b3a79eed0674dd24a35600f6472b",
+    "python-lab/tree.py": "254918f5e2e9c9fa8c1b91c5bfaa878b91bc881c1c3015a90d15f886cf97012b",
+    "python-lab/run.py": "cfa11527a14de199a4b06a7f983fbea54e08db49bea271d413cec69a4c0c415f",
+    "scripts/build_python_tutorial.py": "e96505943a954247a467969eec19e60a1bc770209d149882563505adaf5c31dc",
+    "playground.html": "970ed164701d23c96d823646d9b47039be75ffe1452cd81cbdb11c7cc6826493",
+    "learn.css": "bac32287bf5c5ed449a67d44c437715df2687fd47d369194cb5976ea720b5c23",
+    "studio.css": "f7439fdb8ffd96f498e1ecb3fefd9306ce757d527cb1a84ab213795fbc3620d9",
+    "studio.js": "0b3abaf526ba2b8a47528598305d6c301c8515606f86091e94fa7df54d39b08e",
+    "tutorial.js": "8c8c1a3764e2dc339d81f734c77b5ed77b5cc1e704201689e09454d9db15d00e",
+    "README.md": "e31eb3d28f80be926976301993560864754a75ad5550caf284cd7fe0f1b88338",
+    "project/core.js": "3fa831d4e9d2fae21a4fdaa7e0071959f116083dddc0c983ecf5035e6af1d05b",
+    "project/index.html": "5d1c14ea62c89e46ecba515a17fa554f9ebdba39a075ee219e8368ef5675ee65",
+    "project/app.js": "c3635eb6d708e1f6420eb8db7952e5e33ad4b5593ccaea9fc59b41d0e3940746",
+    "data/ddxplus.js": "93985ace0304d2f8e1a21b105b20a19f617c6f487adb1cf15de8943465417b78",
+    "tests/test-core.cjs": "fce8def5f62fde3021540a10fc44c9c9722b5576f3529ef1fd0ea2bf821456e3",
+    "scripts/build_tutorial.py": "1fcf562fc02b166eec146ae0d01c60f27eee2c5f1187f4d1d05926e17ffb9342",
+    "scripts/package.py": "8c29635a8012fdf98503b1537633eb0f7af42e3ac8ec8c51f424aeb18a73c999"
+  },
+  "sourceRequirement": "实验3：知识表达.docx",
+  "sourceRequirementSHA256": "c94dfa87ed4a15fe2fa933620d702336a92d879e1677ea36f11882495f318871",
+  "datasetNote": "Retained subset; original patient IDs, extraction script and seed unavailable. See README.",
+  "packageTransform": "Course navigation made chapter-local; source-download links point to included README in extracted HTML. Archive excluded.",
+  "validation": "node tests/test-core.cjs; browser QA recorded in QA.md"
+}
