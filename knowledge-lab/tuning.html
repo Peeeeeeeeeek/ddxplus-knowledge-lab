@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>决策树参数选择</title>
+<style>
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;max-width:760px;margin:40px auto;
+padding:0 20px;color:#222;line-height:1.7}
+h1{font-size:22px;font-weight:500}
+table{border-collapse:collapse;width:100%;margin:18px 0;font-size:14px}
+th,td{border:1px solid #ddd;padding:6px 10px;text-align:center}
+th{background:#f6f6f4;font-weight:500}
+section{margin-bottom:28px}
+.note{color:#666;font-size:13px}
+</style></head><body>
+<h1>决策树参数选择：训练集划验证集，测试集只评一次</h1>
+<p class="note">4000 条训练集打乱后划 2800 / 1200；1000 条留出测试集全程不参与选参。
+选中 depth=9、min_leaf=1，最终测试准确率 0.9670。</p>
+<section><table><thead><tr><th>depth</th><th>节点</th><th>叶子</th><th>深度</th><th>验证准确率</th><th>测试准确率</th><th>错分</th></tr></thead><tbody><tr><td>1</td><td>3</td><td>2</td><td>1</td><td>0.3442</td><td>0.3540</td><td>646</td></tr><tr><td>2</td><td>7</td><td>4</td><td>2</td><td>0.6133</td><td>0.6100</td><td>390</td></tr><tr><td>3</td><td>11</td><td>6</td><td>3</td><td>0.7983</td><td>0.7900</td><td>210</td></tr><tr><td>4</td><td>17</td><td>9</td><td>4</td><td>0.8642</td><td>0.8580</td><td>142</td></tr><tr><td>5</td><td>25</td><td>13</td><td>5</td><td>0.9033</td><td>0.9050</td><td>95</td></tr><tr><td>6</td><td>35</td><td>18</td><td>6</td><td>0.9258</td><td>0.9300</td><td>70</td></tr><tr><td>7</td><td>51</td><td>26</td><td>7</td><td>0.9583</td><td>0.9560</td><td>44</td></tr><tr><td>8</td><td>71</td><td>38</td><td>8</td><td>0.9583</td><td>0.9630</td><td>37</td></tr><tr><td>9</td><td>89</td><td>47</td><td>9</td><td>0.9583</td><td>0.9630</td><td>37</td></tr><tr><td>10</td><td>105</td><td>55</td><td>10</td><td>0.9617</td><td>0.9630</td><td>37</td></tr><tr><td>12</td><td>121</td><td>63</td><td>12</td><td>0.9617</td><td>0.9600</td><td>40</td></tr></tbody></table></section>
+<section><table><thead><tr><th>depth</th><th>min_leaf</th><th>节点</th><th>叶子</th><th>深度</th><th>验证准确率</th></tr></thead><tbody><tr><td>9</td><td>1</td><td>101</td><td>54</td><td>9</td><td>0.9742</td></tr><tr><td>10</td><td>1</td><td>131</td><td>69</td><td>10</td><td>0.9733</td></tr><tr><td>9</td><td>2</td><td>101</td><td>54</td><td>9</td><td>0.9725</td></tr><tr><td>8</td><td>1</td><td>75</td><td>39</td><td>8</td><td>0.9708</td></tr><tr><td>8</td><td>2</td><td>75</td><td>39</td><td>8</td><td>0.9700</td></tr><tr><td>10</td><td>2</td><td>127</td><td>68</td><td>10</td><td>0.9683</td></tr><tr><td>12</td><td>2</td><td>171</td><td>92</td><td>12</td><td>0.9683</td></tr><tr><td>12</td><td>1</td><td>192</td><td>103</td><td>12</td><td>0.9675</td></tr></tbody></table></section>
+<section><table><thead><tr><th>配置</th><th>节点</th><th>叶子</th><th>深度</th><th>测试准确率</th><th>错分</th></tr></thead><tbody><tr><td>选中 depth=9, min_leaf=1</td><td>111</td><td>60</td><td>9</td><td>0.9670</td><td>33</td></tr><tr><td>depth=2（教程练习）</td><td>7</td><td>4</td><td>2</td><td>0.6100</td><td>390</td></tr><tr><td>depth=4, min_leaf=8（默认）</td><td>17</td><td>9</td><td>4</td><td>0.8580</td><td>142</td></tr><tr><td>不设限制（基线）</td><td>334</td><td>180</td><td>18</td><td>0.9650</td><td>35</td></tr></tbody></table></section>
+<p class="note">仅用于教学实验，不构成医疗建议或临床决策依据。</p>
+</body></html>

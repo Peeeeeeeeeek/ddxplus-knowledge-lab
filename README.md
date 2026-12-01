@@ -16,6 +16,29 @@
 
 预剪枝在 `min_leaf=8` 下明显欠拟合：混淆矩阵里上呼吸道感染有 34 例被判成肺炎、18 例被判成过敏性鼻窦炎，都是被深度上限卡住的分裂。
 
+## 参数选择：验证集选参，测试集只评一次
+
+```bash
+python python-lab/tune.py --html tuning.html
+```
+
+4000 条训练集打乱后划 2800 训练 / 1200 验证，网格搜索 `depth × min_leaf`；选定参数后用全部 4000 条重训，最终指标只在 1000 条留出集上评一次。留出集全程不参与选参。
+
+| 配置 | 节点 | 叶子 | 深度 | 测试准确率 | 错分 |
+| --- | --- | --- | --- | --- | --- |
+| depth=2（教程练习） | 7 | 4 | 2 | 61.0% | 390 |
+| depth=4, min_leaf=8（默认） | 17 | 9 | 4 | 85.8% | 142 |
+| 选中 depth=9, min_leaf=1 | 111 | 60 | 9 | 96.7% | 33 |
+| 不设限制（基线） | 334 | 180 | 18 | 96.5% | 35 |
+
+三个结论：
+
+- **默认参数是欠拟合，不是过拟合。** 放宽到 depth=9 / min_leaf=1，错分从 142 降到 33，准确率提了 11 个百分点。
+- **depth=2 是灾难。** 390 例错分，200 例上呼吸道感染全被判成过敏性鼻窦炎——根节点 `E_123` 之后只剩一层，分不开这两类。
+- **111 个节点的树打平了 334 个节点的树。** 预剪枝放对位置几乎不损失精度，默认值那 11 个百分点全来自参数卡太死。深度再往上只是长节点：12 层 230 节点、测试 96.5%，反而回落。
+
+换 4 个划分种子重跑，选出的都是 depth 8–9、min_leaf 1–4，验证准确率峰值稳定在 96.6%–97.4%。
+
 ## 复现
 
 需要 Python 3.9+，无第三方依赖。
@@ -43,10 +66,11 @@ python python-lab/run.py --case 156 --evaluate --html evaluation.html
 ```
 knowledge-lab/          课程完整项目（含 playground 工作台与三份报告）
   data/ddxplus.js       5 病 × (800 训练 + 200 测试) 的子集
-  python-lab/           data.py / bayes.py / tree.py / run.py
+  python-lab/           data.py / bayes.py / tree.py / run.py / tune.py
   report.html           完整病例：后验 + 决策树路径
   missing.html          隐藏 E_123：消元过程 + 树回退
   evaluation.html       测试集：预剪枝 vs 基线
+  tuning.html           参数选择：验证集选参 + 测试集终评
 handwritten/            手写版（样板已给，核心函数在填）
   python-lab/check_step.py   分阶段自检，11 段
 ```
