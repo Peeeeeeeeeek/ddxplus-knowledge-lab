@@ -3,80 +3,110 @@
 因子统一表示成 (scope, table) 两元组：
     scope  变量名元组，顺序就是 table 键里各列的顺序
     table  dict，键是取值元组，值是权重（稀疏，不存全表）
-
-sum_out 已经写好，可以当范例先读一遍，看清 (scope, table) 是怎么被挪动的。
 """
 from collections import Counter, defaultdict
 from functools import reduce
 
 
 def estimate_network(rows, features, labels, alpha=1.0):
-    """返回 network：节点名 -> {"parents": tuple, "domain": tuple, "cpt": dict}。
+    """估出先验和每个 P(证据 | 疾病)，拉普拉斯平滑 alpha 默认 1。"""
+    if not rows or not alpha > 0:
+        raise ValueError("需要非空训练集和正的平滑系数")
 
-    - Disease 没有父节点，domain 是全部疾病，cpt 的键是 (疾病,)
-    - 每个证据节点父节点都是 Disease，domain 是 (0, 1)，
-      cpt 的键是 (疾病, 0) 和 (疾病, 1)，也就是 P(否|疾病) 和 P(是|疾病)
-    - 用拉普拉斯平滑 alpha：分子加 alpha，分母加 alpha × 该节点的取值个数
-      （Disease 加 5α，证据节点加 2α）
-    - 平滑之后同一疾病下两行概率之和必须正好是 1，这条最好拿断言卡一下
-    """
-    raise NotImplementedError("TODO 5：先数 Disease 的频次，再按疾病数每个证据的“是”次")
+    totals = Counter(row["label"] for row in rows)
+    positive = Counter(
+        (row["label"], feature) for row in rows
+        for feature in features if row["x"][feature] == 1
+    )
+
+    prior = {
+        (label,): (totals[label] + alpha) / (len(rows) + alpha * len(labels))
+        for label in labels
+    }
+    network = {"Disease": {"parents": (), "domain": tuple(labels), "cpt": prior}}
+    for feature in features:
+        cpt = {}
+        for label in labels:
+            p = (positive[label, feature] + alpha) / (totals[label] + 2 * alpha)
+            cpt[label, 0] = 1 - p
+            cpt[label, 1] = p
+        network[feature] = {"parents": ("Disease",), "domain": (0, 1), "cpt": cpt}
+    return network
 
 
 def restrict(scope, table, evidence):
-    """代入证据：固定已观测的列，把符合的行留下来，再把那些列从 scope 摘掉。
-
-    返回新的 (scope, table)。
-    两个要点：
-      - 只保留「固定列等于观测值」的行，其余行删掉（这是把证据吸收进概率）
-      - 被观测的列要从 scope 里移除，因为它不再是变量，只剩一个确定值
-    如果 scope 里的变量一个都没被观测，原样返回即可。
-    """
-    raise NotImplementedError("TODO 6：记录固定列下标 → 过滤行 → 摘掉列")
+    """代入证据：只留匹配的行，再把已观测的列从 scope 摘掉。"""
+    fixed = [(i, evidence[key]) for i, key in enumerate(scope) if key in evidence]
+    remaining = [i for i, key in enumerate(scope) if key not in evidence]
+    return tuple(scope[i] for i in remaining), {
+        tuple(values[i] for i in remaining): p
+        for values, p in table.items()
+        if all(values[i] == value for i, value in fixed)
+    }
 
 
 def multiply(left, right):
-    """两张因子相乘（就是概率图里的 join），返回合成后的 (scope, table)。
-
-    - 新 scope 先放左表全部变量，再放右表独有的变量
-    - 共享变量出现在两表的列下标不同，要先找出成对下标
-    - 只有共享变量取到相同值的那一对行才合并，权重相乘
-    - 两表没有共享变量时，所有行对都能组合（笛卡尔积）
-    例：5 行的 (Disease,) 乘 10 行的 (Disease,E_123)，得到 10 行的 (Disease,E_123)。
-    """
-    raise NotImplementedError("TODO 7：配对共享列，遍历行对相乘")
+    """两张因子相乘：共享变量取值相同的行才合并，权重相乘。"""
+    scope_a, table_a = left
+    scope_b, table_b = right
+    common = [(i, scope_b.index(key)) for i, key in enumerate(scope_a) if key in scope_b]
+    extra = [i for i, key in enumerate(scope_b) if key not in scope_a]
+    scope = scope_a + tuple(scope_b[i] for i in extra)
+    table = {}
+    for a, pa in table_a.items():
+        for b, pb in table_b.items():
+            if all(a[i] == b[j] for i, j in common):
+                table[a + tuple(b[i] for i in extra)] = pa * pb
+    return scope, table
 
 
 def sum_out(factor, variable):
-    """对 variable 求和（边缘化），把它从 scope 里删掉。
-
-    这是范例，照这个风格写其他三个就行。
-    """
+    """对 variable 求和（边缘化），把它从 scope 里删掉。"""
     scope, table = factor
     index = scope.index(variable)
     result = defaultdict(float)
-    # 删掉这一列后，取值相同的行会撞到一起，把权重累加即完成求和。
     for values, weight in table.items():
         result[values[:index] + values[index + 1:]] += weight
     return scope[:index] + scope[index + 1:], dict(result)
 
 
 def infer(network, query, evidence, order=None):
-    """变量消元，返回 (排序后的后验, 归一化分母, 消元记录)。
+    """变量消元，返回 (排序后的后验, 归一化分母, 消元记录)。"""
+    if query not in network or query in evidence:
+        raise ValueError("查询变量必须存在且未被观测")
+    for key, value in evidence.items():
+        if key not in network or value not in network[key]["domain"]:
+            raise ValueError(f"非法证据：{key}={value}")
 
-    evidence 只放已知证据，未知证据直接不写这个键——这就是“不知道”的表达方式。
-    order 是消元顺序，默认取 network 的插入顺序里剔除 query 和已观测变量。
+    hidden = [key for key in network if key != query and key not in evidence]
+    order = hidden if order is None else list(order)
+    if len(order) != len(hidden) or set(order) != set(hidden):
+        raise ValueError("消元顺序须恰好包含全部隐藏变量")
 
-    主循环每轮四件事：
-      1. 取桶：所有 scope 里含当前变量的因子
-      2. 桶内全部相乘
-      3. 对当前变量求和，得到 scope 收缩后的新因子
-      4. 把用掉的因子从因子集合里删掉，把新因子放回去
+    # 第一步：把每张 CPT 代入证据，变成因子。观测过的因子 scope 会缩短，没观测的保持原样。
+    factors = [
+        restrict(node["parents"] + (key,), node["cpt"], evidence)
+        for key, node in network.items()
+    ]
 
-    循环结束时只剩 query 这一列，即 P(query 取值, 证据)；
-    求和得到 P(证据) 当分母，逐行除完按概率降序返回。
-    每轮往 trace 里追加一条：
-      {"variable", "input_scopes", "product_rows", "result_scope", "result"}
-    其中 result 是 [{"values": 取值元组, "weight": 权重}, ...]，供报告展开。
-    """
-    raise NotImplementedError("TODO 8：建初始因子 → 逐变量取桶消元 → 归一化")
+    trace = []
+    for variable in order:
+        # 桶：所有含这个变量的因子。不含它的因子跟这一步无关，留到后面。
+        bucket = [factor for factor in factors if variable in factor[0]]
+        product = reduce(multiply, bucket)
+        scope, table = sum_out(product, variable)
+        trace.append({
+            "variable": variable, "input_scopes": [factor[0] for factor in bucket],
+            "product_rows": len(product[1]), "result_scope": scope,
+            "result": [{"values": values, "weight": p} for values, p in table.items()],
+        })
+        # 用过的因子已经算完，换成求和结果，保证这个变量不再出现在任何因子里。
+        factors = [factor for factor in factors if variable not in factor[0]]
+        factors.append((scope, table))
+
+    _, final = reduce(multiply, factors)
+    normalizer = sum(final.values())
+    if normalizer <= 0:
+        raise ValueError("证据联合概率为零，后验无定义")
+    posterior = [(value, final.get((value,), 0) / normalizer) for value in network[query]["domain"]]
+    return sorted(posterior, key=lambda item: -item[1]), normalizer, trace
