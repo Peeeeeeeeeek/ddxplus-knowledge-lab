@@ -68,11 +68,12 @@ python python-lab/run.py --case 156 --evaluate --html evaluation.html
 ```
 knowledge-lab/          课程完整项目（含 playground 工作台与三份报告）
   data/ddxplus.js       5 病 × (800 训练 + 200 测试) 的子集
-  python-lab/           data.py / bayes.py / tree.py / run.py / tune.py
+  python-lab/           data.py / bayes.py / tree.py / run.py / tune.py / rawcase.py
   report.html           完整病例：后验 + 决策树路径
   missing.html          隐藏 E_123：消元过程 + 树回退
   evaluation.html       测试集：预剪枝 vs 基线
   tuning.html           参数选择：验证集选参 + 测试集终评
+  rawcase.html          完整数据集新病例推导（投影 49 类 → 课程 16 特征）
 handwritten/            手写版（样板已给，核心函数在填）
   python-lab/check_step.py   分阶段自检，11 段
 ```

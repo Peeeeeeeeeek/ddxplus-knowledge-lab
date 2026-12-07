@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>完整数据集病例推导</title>
+<style>
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;max-width:820px;margin:0 auto;
+padding:40px 28px;color:#1d1d1b;line-height:1.7;background:#fbfbfa}
+h1{font-size:22px;font-weight:500;margin:0 0 6px}
+h2{font-size:15px;font-weight:500;margin:28px 0 10px;padding-bottom:6px;
+border-bottom:1px solid #e4e4df}
+.card{background:#fff;border:1px solid #e8e8e3;border-radius:12px;padding:18px 22px;margin:14px 0}
+.row{display:flex;align-items:center;gap:12px;margin:9px 0;font-size:14px}
+.lab{width:110px;flex:none;color:#454540}
+.track{flex:1;height:8px;background:#f0efea;border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;background:#2f7a4d;border-radius:4px}
+.pct{width:74px;flex:none;text-align:right;font-variant-numeric:tabular-nums;color:#454540}
+ul{margin:6px 0 6px 18px;padding:0} li{margin:3px 0;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid #eee;padding:7px 10px;text-align:left}
+th{color:#6a6a64;font-weight:400;font-size:13px}
+.pos{color:#2f7a4d} .neg{color:#a33}
+.note{color:#6a6a64;font-size:13px}
+</style></head><body>
+<h1>从完整 DDXPlus 数据集导入的病例</h1>
+<p class="note">仅用于教学，不构成医疗建议或临床决策依据。</p>
+<section class="card">
+<p><strong>原始文件第 577 行</strong>　真实标签：Pneumonia　
+年龄 82　性别 M</p>
+<p class="note">原始记录含 49 类疾病、223 个证据；这里只取课程子集的 16 个二元证据，
+年龄分四箱、性别取 M/F。投影后与课程模型完全兼容。</p>
+<p>阳性证据：</p><ul><li>咳痰（E_77）</li><li>呼吸困难（E_66）</li><li>寒战（E_94）</li><li>肌肉酸痛（E_144）</li><li>吸烟（E_79）</li><li>COPD 史（E_123）</li></ul>
+<p>阴性证据：</p><ul><li>鼻塞/流涕（E_181）</li><li>咽痛（E_97）</li><li>咳嗽（E_201）</li><li>多汗（E_50）</li><li>食欲下降（E_161）</li><li>乏力（E_88）</li><li>夜间加重（E_219）</li><li>喘鸣（E_214）</li><li>二手烟（E_222）</li><li>接触史（E_41）</li></ul>
+</section>
+<h2>贝叶斯后验</h2>
+<section class="card"><div class="row"><span class="lab">肺炎</span><span class="track"><i style="width:100.00%"></i></span><span class="pct">100.00%</span></div><div class="row"><span class="lab">支气管炎</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">流感</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">上呼吸道感染</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">过敏性鼻窦炎</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div>
+<p class="note">归一化分母 Z = 3.993885e-04</p></section>
+<h2>消元过程</h2>
+<section class="card"><ul><li>全部证据已观测，没有隐藏变量，无需消元</li></ul></section>
+<h2>决策树路径</h2>
+<section class="card"><ul><li>1. COPD 史 = 1</li><li>2. 肌肉酸痛 = 1</li></ul>
+<p class="note">预测 肺炎，
+置信度 1.000，树规模 17 节点 /
+9 叶子 / 深 4</p></section>
+<h2>证据贡献</h2>
+<section class="card"><table><thead><tr><th>证据</th><th>取值</th>
+<th>log P(e|结论) − log P(e)</th></tr></thead><tbody><tr><td>呼吸困难</td><td>1</td><td class="pos">+1.004</td></tr><tr><td>寒战</td><td>1</td><td class="pos">+0.934</td></tr><tr><td>COPD 史</td><td>1</td><td class="pos">+0.871</td></tr><tr><td>咳痰</td><td>1</td><td class="pos">+0.758</td></tr><tr><td>肌肉酸痛</td><td>1</td><td class="pos">+0.594</td></tr><tr><td>鼻塞/流涕</td><td>0</td><td class="pos">+0.494</td></tr><tr><td>咽痛</td><td>0</td><td class="pos">+0.440</td></tr><tr><td>多汗</td><td>0</td><td class="pos">+0.305</td></tr><tr><td>吸烟</td><td>1</td><td class="pos">+0.208</td></tr><tr><td>乏力</td><td>0</td><td class="pos">+0.168</td></tr><tr><td>接触史</td><td>0</td><td class="pos">+0.139</td></tr><tr><td>二手烟</td><td>0</td><td class="pos">+0.138</td></tr><tr><td>喘鸣</td><td>0</td><td class="pos">+0.123</td></tr><tr><td>咳嗽</td><td>0</td><td class="neg">-0.206</td></tr><tr><td>夜间加重</td><td>0</td><td class="neg">-0.628</td></tr><tr><td>食欲下降</td><td>0</td><td class="neg">-0.830</td></tr></tbody></table>
+<p class="note">正数表示把后验推向当前结论，绝对值越大越关键。</p></section>
+<h2>隐藏 COPD 史 之后</h2>
+<section class="card"><div class="row"><span class="lab">肺炎</span><span class="track"><i style="width:100.00%"></i></span><span class="pct">100.00%</span></div><div class="row"><span class="lab">支气管炎</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">流感</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">上呼吸道感染</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div><div class="row"><span class="lab">过敏性鼻窦炎</span><span class="track"><i style="width:0.40%"></i></span><span class="pct">0.00%</span></div>
+<p class="note">贝叶斯：pneu
+0.999999，Z 从 3.994e-04 变为
+5.447e-04；决策树停在
+支气管炎，
+置信度 0.200，
+触发回退</p></section>
+</body></html>
