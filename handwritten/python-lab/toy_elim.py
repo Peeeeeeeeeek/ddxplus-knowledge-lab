@@ -65,5 +65,5 @@ print(f"  消元记录 {len(trace)} 步：", [(t['variable'], t['product_rows'],
 print("\n【五】反例：把 E2 也观测成 0，而不是说“不知道”")
 posterior2, _, trace2 = infer(network, "Disease", {"E1": 1, "E2": 0})
 print(f"  填 E2=0：{[(d, round(p, 6)) for d, p in posterior2]}，消元 {len(trace2)} 步")
-print("  B 的份额从 14.3% 掉到 2.3%：B 这个病本来就少 (0.4)，")
-print("  观测到 E2=0 在 B 下只有 0.1 的概率，连乘两次把 B 压死了。这不是“不知道”，是凭空造了一条证据")
+print("  B 的份额从 14.3% 掉到 2.3%：B 本来就少见 (0.4)，")
+print("  而 E2=0 在 B 下只有 0.1 的概率，乘上去把 B 压死了。这不是“不知道”，是凭空造了一条证据")
