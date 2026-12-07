@@ -1,0 +1,14 @@
+DDXPlus 疾病诊断系统 —— 实验三
+
+仓库地址：https://github.com/Peeeeeeeeeek/ddxplus-knowledge-lab
+报告文件：报告.docx
+
+复现方式：
+  cd knowledge-lab
+  python python-lab/run.py --case 156 --html report.html
+  python python-lab/run.py --case 156 --hide E_123 --html missing.html
+  python python-lab/run.py --case 156 --evaluate --html evaluation.html
+  python python-lab/tune.py --html tuning.html
+  python python-lab/ablation.py
+
+仅用于课程教学实验，不构成医疗建议。
