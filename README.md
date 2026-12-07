@@ -2,6 +2,8 @@
 
 人工智能导论 · 第四章 知识表达 · 实验三作业。
 
+> **实验报告**：[REPORT.md](REPORT.md)　|　**仓库**：https://github.com/Peeeeeeeeeek/ddxplus-knowledge-lab
+
 在 DDXPlus 呼吸道子集（5 种疾病、16 个二元证据 + 年龄 + 性别）上，分别用**贝叶斯网络（变量消元精确推理）**和**手写 ID3 决策树（预剪枝）**做鉴别诊断，并对比两者在证据缺失时的不同行为。
 
 ## 结果
