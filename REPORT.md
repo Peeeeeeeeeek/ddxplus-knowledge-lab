@@ -342,9 +342,13 @@ python python-lab/run.py --case 156 --html report.html
 
 隐藏 `E_123`（COPD 史）后重新诊断。选这个证据，是因为它正好是 `test-156` 决策树路径的第一个问题，改它能让两套模型的差异同时暴露。
 
-![隐藏证据后的报告](docs/screenshots/missing-open.png)
+![隐藏证据后的报告（上）](docs/screenshots/missing-open-1.png)
 
-*图 2　隐藏 E_123：消元记录（展开）与决策树的根节点回退*
+*图 2　隐藏 E_123（上）：病例信息、贝叶斯后验与消元记录的起始*
+
+![隐藏证据后的报告（下）](docs/screenshots/missing-open-2.png)
+
+*图 3　隐藏 E_123（下）：决策树在根节点回退，以及 9 条 IF–THEN 规则*
 
 **贝叶斯侧**：后验排序不变，但机理是「求和」而不是「忽略」。
 
@@ -380,7 +384,7 @@ python python-lab/run.py --case 156 --html report.html
 
 ![参数选择](docs/screenshots/tuning.png)
 
-*图 3　训练集划 2800/1200 选参，测试集只评一次*
+*图 4　训练集划 2800/1200 选参，测试集只评一次*
 
 验证集选中 **depth=9, min_leaf=1**（验证准确率 0.9742）。结果：
 
@@ -409,9 +413,13 @@ python python-lab/rawcase.py --csv "E:/传输文件qq/ddxplus-raw/test.csv" --ht
 
 程序按写死的规则取到第 577 行（82 岁男，肺炎）。
 
-![完整数据集病例推导](docs/screenshots/rawcase.png)
+![完整数据集病例推导（上）](docs/screenshots/rawcase-1.png)
 
-*图 4　完整数据集病例：后验、消元、路径、证据贡献*
+*图 5　完整数据集病例（上）：第 577 行的病例信息与 16 个证据取值*
+
+![完整数据集病例推导（下）](docs/screenshots/rawcase-2.png)
+
+*图 6　完整数据集病例（下）：后验 0.999999、两层路径与证据贡献表*
 
 **推导过程**：阳性证据为咳痰、呼吸困难、寒战、肌肉酸痛、吸烟、COPD 史。
 
