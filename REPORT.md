@@ -2,7 +2,7 @@
 
 **课程**：人工智能导论 · 第四章 知识表达　|　**实验三**
 **仓库地址**：https://github.com/Peeeeeeeeeek/ddxplus-knowledge-lab
-**姓名 / 学号**：（待填）
+**姓名 / 学号**：周俊翔 / 25151224
 
 ---
 
