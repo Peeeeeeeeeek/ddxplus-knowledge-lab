@@ -1,14 +1,25 @@
-DDXPlus 疾病诊断系统 —— 实验三
+DDXPlus 疾病诊断系统 —— 实验三（知识表达与推理）
+25151224 周俊翔
 
 仓库地址：https://github.com/Peeeeeeeeeek/ddxplus-knowledge-lab
 报告文件：报告.docx
 
-复现方式：
+一、完整项目（课程项目 + 本人扩展脚本）
   cd knowledge-lab
   python python-lab/run.py --case 156 --html report.html
   python python-lab/run.py --case 156 --hide E_123 --html missing.html
   python python-lab/run.py --case 156 --evaluate --html evaluation.html
   python python-lab/tune.py --html tuning.html
   python python-lab/ablation.py
+  python python-lab/play_probe.py
+  python python-lab/rawcase.py --csv <完整数据集 test.csv> --html rawcase.html
+
+二、手写版（从零重写的 8 个核心算法函数）
+  cd handwritten
+  python -B python-lab/check_step.py       # 11 段断言逐步校验
+  python -B python-lab/toy_elim.py         # 2 疾病 2 证据的消元摊开，可手算核对
+
+三、环境
+  Python 3.13（仅标准库，无第三方依赖）
 
 仅用于课程教学实验，不构成医疗建议。
