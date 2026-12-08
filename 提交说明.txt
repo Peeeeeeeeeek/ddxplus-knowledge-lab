@@ -1,4 +1,4 @@
-DDXPlus 疾病诊断系统 —— 实验三（知识表达与推理）
+贝叶斯网络实现的疾病诊断系统 —— 实验三（知识表达与推理）
 25151224 周俊翔
 
 仓库地址：https://github.com/Peeeeeeeeeek/ddxplus-knowledge-lab
